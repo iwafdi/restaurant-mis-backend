@@ -10,14 +10,14 @@ import { requireRole } from "../middleware/roles.js";
 
 const router = Router();
 
-router.get("/", authenticate, requireRole("ADMIN", "MANAGER", "WAITER"), listTables);
-router.post("/", authenticate, requireRole("ADMIN", "MANAGER"), createTable);
+router.get("/", authenticate, requireRole("ADMIN", "BRANCH_MANAGER", "WAITER"), listTables);
+router.post("/", authenticate, requireRole("ADMIN", "BRANCH_MANAGER"), createTable);
 router.put(
   "/:id",
   authenticate,
-  requireRole("ADMIN", "MANAGER", "WAITER"),
+  requireRole("ADMIN", "BRANCH_MANAGER", "WAITER"),
   updateTable
 );
-router.delete("/:id", authenticate, requireRole("ADMIN"), deleteTable);
+router.delete("/:id", authenticate, requireRole("ADMIN", "BRANCH_MANAGER"), deleteTable);
 
 export default router;

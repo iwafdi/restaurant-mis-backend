@@ -5,7 +5,7 @@ import { requireRole } from "../middleware/roles.js";
 
 const router = Router();
 
-router.get("/dashboard", authenticate, requireRole("ADMIN", "MANAGER"), dashboard);
-router.get("/sales", authenticate, requireRole("ADMIN", "MANAGER"), sales);
+router.get("/dashboard", authenticate, requireRole("ADMIN", "BRANCH_MANAGER"), dashboard);
+router.get("/sales", authenticate, requireRole("ADMIN", "BRANCH_MANAGER"), sales);
 
 export default router;

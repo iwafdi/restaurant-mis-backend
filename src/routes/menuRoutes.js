@@ -13,8 +13,8 @@ const router = Router();
 
 router.get("/", listMenu); // public
 router.get("/:id", getMenuItem); // public
-router.post("/", authenticate, requireRole("ADMIN", "MANAGER"), createMenuItem);
-router.put("/:id", authenticate, requireRole("ADMIN", "MANAGER"), updateMenuItem);
-router.delete("/:id", authenticate, requireRole("ADMIN"), deleteMenuItem);
+router.post("/", authenticate, requireRole("ADMIN", "HEADQUARTERS_MANAGER"), createMenuItem);
+router.put("/:id", authenticate, requireRole("ADMIN", "HEADQUARTERS_MANAGER"), updateMenuItem);
+router.delete("/:id", authenticate, requireRole("ADMIN", "HEADQUARTERS_MANAGER"), deleteMenuItem);
 
 export default router;

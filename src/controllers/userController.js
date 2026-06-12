@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import prisma from "../lib/prisma.js";
 
-const ROLES = ["ADMIN", "MANAGER", "WAITER", "CASHIER", "KITCHEN", "CUSTOMER"];
+const ROLES = ["ADMIN", "HEADQUARTERS_MANAGER", "BRANCH_MANAGER", "WAITER", "CASHIER", "KITCHEN", "CUSTOMER"];
 
 const userSelect = {
   id: true,
@@ -9,6 +9,7 @@ const userSelect = {
   email: true,
   phone: true,
   role: true,
+  branchId: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -24,7 +25,7 @@ export async function listUsers(req, res) {
 
 // POST /api/users — Admin. Creates a staff user with an explicit role.
 export async function createUser(req, res) {
-  const { name, email, password, phone, role } = req.body;
+  const { name, email, password, phone, role, branchId } = req.body;
   if (!name || !email || !password) {
     return res
       .status(400)
@@ -43,6 +44,7 @@ export async function createUser(req, res) {
       email,
       phone,
       role: role || "WAITER",
+      branchId: branchId || null,
       password: await bcrypt.hash(password, 10),
     },
     select: userSelect,
@@ -62,12 +64,13 @@ export async function getUser(req, res) {
 
 // PUT /api/users/:id — Admin. May change role and/or reset password.
 export async function updateUser(req, res) {
-  const { name, email, phone, role, password } = req.body;
+  const { name, email, phone, role, password, branchId } = req.body;
   if (role && !ROLES.includes(role)) {
     return res.status(400).json({ error: "Invalid role" });
   }
 
   const data = { name, email, phone, role };
+  if (branchId !== undefined) data.branchId = branchId || null;
   if (password) data.password = await bcrypt.hash(password, 10);
 
   const user = await prisma.user.update({

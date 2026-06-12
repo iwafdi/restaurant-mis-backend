@@ -1,5 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { generateOrderNumber } from "../utils/orderNumber.js";
+import { branchWhere, assertSameBranch } from "../lib/branchScope.js";
 
 const ORDER_STATUSES = [
   "PENDING",
@@ -30,7 +31,7 @@ function deriveOrderStatus(items) {
   return "PENDING";
 }
 
-// POST /api/orders — Waiter (dine-in), Customer (delivery), Admin/Manager (any).
+// POST /api/orders — Waiter (dine-in), Customer (delivery), Admin/Branch_Manager (any).
 export async function createOrder(req, res) {
   const { type, tableId, deliveryAddress, items } = req.body;
   const role = req.user.role;
@@ -43,12 +44,12 @@ export async function createOrder(req, res) {
   }
 
   // Role / type rules
-  if (type === "DINE_IN" && !["WAITER", "ADMIN", "MANAGER"].includes(role)) {
+  if (type === "DINE_IN" && !["WAITER", "ADMIN", "BRANCH_MANAGER"].includes(role)) {
     return res
       .status(403)
       .json({ error: "Only waiters/managers can open dine-in orders" });
   }
-  if (type === "DELIVERY" && !["CUSTOMER", "ADMIN", "MANAGER"].includes(role)) {
+  if (type === "DELIVERY" && !["CUSTOMER", "ADMIN", "BRANCH_MANAGER"].includes(role)) {
     return res
       .status(403)
       .json({ error: "Only customers can place delivery orders" });
@@ -101,31 +102,42 @@ export async function createOrder(req, res) {
 
   // Create order (+items) and flip the table to OCCUPIED atomically.
   const order = await prisma.$transaction(async (tx) => {
+    let branchId;
+
     if (type === "DINE_IN") {
-      const table = await tx.restaurantTable.findUnique({
-        where: { id: tableId },
-      });
+      const table = await tx.restaurantTable.findUnique({ where: { id: tableId } });
       if (!table) throw Object.assign(new Error("Table not found"), { status: 404 });
+      // Branch staff may only open orders on their own branch's tables.
+      assertSameBranch(req, table.branchId);
       if (table.status === "OCCUPIED") {
-        throw Object.assign(new Error("Table is already occupied"), {
-          status: 409,
-        });
+        throw Object.assign(new Error("Table is already occupied"), { status: 409 });
       }
-      await tx.restaurantTable.update({
-        where: { id: tableId },
-        data: { status: "OCCUPIED" },
-      });
+      branchId = table.branchId;
+      await tx.restaurantTable.update({ where: { id: tableId }, data: { status: "OCCUPIED" } });
+    } else {
+      // Delivery / takeaway: use the chosen branch, the staff member's branch,
+      // or fall back to the first branch.
+      branchId = req.body.branchId || req.user.branchId || null;
+      if (branchId) {
+        const b = await tx.branch.findUnique({ where: { id: branchId } });
+        if (!b) throw Object.assign(new Error("Branch not found"), { status: 400 });
+      } else {
+        const first = await tx.branch.findFirst({ orderBy: { createdAt: "asc" } });
+        if (!first) throw Object.assign(new Error("No branch available"), { status: 400 });
+        branchId = first.id;
+      }
     }
 
     return tx.order.create({
       data: {
         orderNumber,
         type,
+        branchId,
         total: total.toFixed(2),
         deliveryAddress: type === "DELIVERY" ? deliveryAddress : null,
         tableId: type === "DINE_IN" ? tableId : null,
         customerId: role === "CUSTOMER" ? req.user.id : null,
-        waiterId: ["WAITER", "ADMIN", "MANAGER"].includes(role) ? req.user.id : null,
+        waiterId: ["WAITER", "ADMIN", "BRANCH_MANAGER"].includes(role) ? req.user.id : null,
         items: { create: orderItemsData },
       },
       include: orderInclude,
@@ -138,7 +150,7 @@ export async function createOrder(req, res) {
 // GET /api/orders — staff. Filter by ?status= and ?type=.
 export async function listOrders(req, res) {
   const { status, type } = req.query;
-  const where = {};
+  const where = { ...branchWhere(req) };
   if (status) where.status = status;
   if (type) where.type = type;
 
@@ -168,7 +180,10 @@ export async function getOrder(req, res) {
   });
   if (!order) return res.status(404).json({ error: "Order not found" });
 
-  const isStaff = ["ADMIN", "MANAGER", "CASHIER", "KITCHEN", "WAITER"].includes(
+  // Branch staff may only read their own branch's orders.
+  assertSameBranch(req, order.branchId);
+
+  const isStaff = ["ADMIN", "HEADQUARTERS_MANAGER", "BRANCH_MANAGER", "CASHIER", "KITCHEN", "WAITER"].includes(
     req.user.role
   );
   const isOwner = order.customerId === req.user.id;
@@ -190,6 +205,8 @@ export async function updateOrderStatus(req, res) {
     include: { payment: true },
   });
   if (!order) return res.status(404).json({ error: "Order not found" });
+
+  assertSameBranch(req, order.branchId);
 
   // Delivery orders must be paid before leaving PENDING.
   const advancing = status !== "PENDING" && status !== "CANCELLED";
@@ -243,6 +260,9 @@ export async function updateItemStatus(req, res) {
     where: { id: orderId },
     include: { payment: true },
   });
+  if (!parent) return res.status(404).json({ error: "Order not found" });
+  assertSameBranch(req, parent.branchId);
+
   if (
     parent.type === "DELIVERY" &&
     status !== "PENDING" &&
@@ -282,6 +302,8 @@ export async function updateItemStatus(req, res) {
 export async function deleteOrder(req, res) {
   const order = await prisma.order.findUnique({ where: { id: req.params.id } });
   if (!order) return res.status(404).json({ error: "Order not found" });
+
+  assertSameBranch(req, order.branchId);
 
   await prisma.$transaction(async (tx) => {
     await tx.order.delete({ where: { id: order.id } });

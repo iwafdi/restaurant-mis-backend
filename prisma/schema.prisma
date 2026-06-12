@@ -9,7 +9,8 @@ datasource db {
 
 enum Role {
   ADMIN
-  MANAGER
+  HEADQUARTERS_MANAGER
+  BRANCH_MANAGER
   WAITER
   CASHIER
   KITCHEN
@@ -57,6 +58,20 @@ enum PaymentStatus {
   REFUNDED
 }
 
+model Branch {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  city      String
+  address   String?
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users  User[]
+  tables RestaurantTable[]
+  orders Order[]
+}
+
 model User {
   id        String   @id @default(uuid())
   name      String
@@ -64,6 +79,8 @@ model User {
   password  String
   phone     String?
   role      Role     @default(CUSTOMER)
+  branchId String?
+  branch   Branch? @relation(fields: [branchId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -95,11 +112,15 @@ model MenuItem {
 
 model RestaurantTable {
   id           String        @id @default(uuid())
-  number       Int           @unique
+  number       Int
   capacity     Int
   status       TableStatus   @default(AVAILABLE)
+  branchId     String
+  branch       Branch        @relation(fields: [branchId], references: [id])
   orders       Order[]
   reservations Reservation[]
+
+  @@unique([branchId, number])
 }
 
 model Order {
@@ -109,6 +130,8 @@ model Order {
   status          OrderStatus @default(PENDING)
   total           Decimal     @default(0) @db.Decimal(10, 2)
   deliveryAddress String?
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id])
 
   tableId String?
   table   RestaurantTable? @relation(fields: [tableId], references: [id])

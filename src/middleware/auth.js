@@ -12,7 +12,7 @@ export function authenticate(req, res, next) {
 
   try {
     const payload = verifyToken(token);
-    req.user = { id: payload.id, role: payload.role };
+    req.user = { id: payload.id, role: payload.role, branchId: payload.branchId ?? null };
     next();
   } catch {
     return res.status(401).json({ error: "Invalid or expired token" });

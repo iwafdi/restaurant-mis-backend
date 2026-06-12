@@ -16,7 +16,7 @@ const router = Router();
 router.get(
   "/",
   authenticate,
-  requireRole("ADMIN", "MANAGER", "CASHIER", "KITCHEN", "WAITER"),
+  requireRole("ADMIN", "HEADQUARTERS_MANAGER", "BRANCH_MANAGER", "CASHIER", "KITCHEN", "WAITER"),
   listOrders
 );
 router.get("/my", authenticate, requireRole("CUSTOMER"), myOrders);
@@ -25,24 +25,24 @@ router.get("/:id", authenticate, getOrder); // owner-or-staff check inside
 router.post(
   "/",
   authenticate,
-  requireRole("WAITER", "CUSTOMER", "ADMIN", "MANAGER"),
+  requireRole("WAITER", "CUSTOMER", "ADMIN", "BRANCH_MANAGER"),
   createOrder
 );
 
 router.put(
   "/:id/status",
   authenticate,
-  requireRole("WAITER", "KITCHEN", "MANAGER", "ADMIN"),
+  requireRole("WAITER", "KITCHEN", "BRANCH_MANAGER", "ADMIN"),
   updateOrderStatus
 );
 
 router.put(
   "/:orderId/items/:itemId/status",
   authenticate,
-  requireRole("KITCHEN", "WAITER", "ADMIN", "MANAGER"),
+  requireRole("KITCHEN", "WAITER", "ADMIN", "BRANCH_MANAGER"),
   updateItemStatus
 );
 
-router.delete("/:id", authenticate, requireRole("ADMIN", "MANAGER"), deleteOrder);
+router.delete("/:id", authenticate, requireRole("ADMIN", "BRANCH_MANAGER"), deleteOrder);
 
 export default router;

@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { branchWhere } from "../lib/branchScope.js";
 
 function startOfToday() {
   const d = new Date();
@@ -9,6 +10,8 @@ function startOfToday() {
 // GET /api/reports/dashboard — Admin, Manager. Snapshot KPIs.
 export async function dashboard(req, res) {
   const today = startOfToday();
+
+  const bw = branchWhere(req);
 
   const [
     ordersToday,
@@ -22,24 +25,16 @@ export async function dashboard(req, res) {
     revenueTodayAgg,
     revenueTotalAgg,
   ] = await Promise.all([
-    prisma.order.count({ where: { createdAt: { gte: today } } }),
-    prisma.order.count(),
-    prisma.order.count({
-      where: { status: { in: ["PENDING", "PREPARING", "READY", "SERVED"] } },
-    }),
-    prisma.order.count({ where: { status: "COMPLETED" } }),
-    prisma.restaurantTable.count(),
-    prisma.restaurantTable.count({ where: { status: "OCCUPIED" } }),
+    prisma.order.count({ where: { ...bw, createdAt: { gte: today } } }),
+    prisma.order.count({ where: { ...bw } }),
+    prisma.order.count({ where: { ...bw, status: { in: ["PENDING", "PREPARING", "READY", "SERVED"] } } }),
+    prisma.order.count({ where: { ...bw, status: "COMPLETED" } }),
+    prisma.restaurantTable.count({ where: { ...bw } }),
+    prisma.restaurantTable.count({ where: { ...bw, status: "OCCUPIED" } }),
     prisma.menuItem.count(),
     prisma.user.count({ where: { role: "CUSTOMER" } }),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: { status: "PAID", paidAt: { gte: today } },
-    }),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: { status: "PAID" },
-    }),
+    prisma.payment.aggregate({ _sum: { amount: true }, where: { status: "PAID", paidAt: { gte: today }, order: bw } }),
+    prisma.payment.aggregate({ _sum: { amount: true }, where: { status: "PAID", order: bw } }),
   ]);
 
   res.json({
@@ -68,7 +63,7 @@ export async function sales(req, res) {
   }
 
   const payments = await prisma.payment.findMany({
-    where: { status: "PAID", paidAt: { gte: from, lte: to } },
+    where: { status: "PAID", paidAt: { gte: from, lte: to }, order: branchWhere(req) },
     select: { amount: true, paidAt: true, method: true },
     orderBy: { paidAt: "asc" },
   });

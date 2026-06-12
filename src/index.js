@@ -11,6 +11,9 @@ import tableRoutes from "./routes/tableRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
+import branchRoutes from "./routes/branchRoutes.js";
+import headquartersRoutes from "./routes/headquartersRoutes.js";
+import publicBranchRoutes from "./routes/publicBranchRoutes.js";
 
 const app = express();
 
@@ -52,6 +55,9 @@ app.use("/api/tables", tableRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/branches", branchRoutes);
+app.use("/api/headquarters", headquartersRoutes);
+app.use("/api/public", publicBranchRoutes);
 
 // 404 handler
 app.use((req, res) => {

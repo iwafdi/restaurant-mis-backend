@@ -11,8 +11,8 @@ import { requireRole } from "../middleware/roles.js";
 const router = Router();
 
 router.get("/", listCategories); // public
-router.post("/", authenticate, requireRole("ADMIN", "MANAGER"), createCategory);
-router.put("/:id", authenticate, requireRole("ADMIN", "MANAGER"), updateCategory);
-router.delete("/:id", authenticate, requireRole("ADMIN"), deleteCategory);
+router.post("/", authenticate, requireRole("ADMIN", "HEADQUARTERS_MANAGER"), createCategory);
+router.put("/:id", authenticate, requireRole("ADMIN", "HEADQUARTERS_MANAGER"), updateCategory);
+router.delete("/:id", authenticate, requireRole("ADMIN", "HEADQUARTERS_MANAGER"), deleteCategory);
 
 export default router;

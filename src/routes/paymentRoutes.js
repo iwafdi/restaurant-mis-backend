@@ -12,19 +12,19 @@ const router = Router();
 router.post(
   "/",
   authenticate,
-  requireRole("CASHIER", "CUSTOMER", "ADMIN", "MANAGER"),
+  requireRole("CASHIER", "CUSTOMER", "ADMIN", "BRANCH_MANAGER"),
   createPayment
 );
 router.get(
   "/",
   authenticate,
-  requireRole("ADMIN", "MANAGER", "CASHIER"),
+  requireRole("ADMIN", "BRANCH_MANAGER", "CASHIER"),
   listPayments
 );
 router.get(
   "/:id",
   authenticate,
-  requireRole("ADMIN", "MANAGER", "CASHIER"),
+  requireRole("ADMIN", "BRANCH_MANAGER", "CASHIER"),
   getPayment
 );
 

@@ -28,7 +28,7 @@ export async function register(req, res) {
     data: { name, email, password: hashed, phone, role: "CUSTOMER" },
   });
 
-  const token = signToken({ id: user.id, role: user.role });
+  const token = signToken({ id: user.id, role: user.role, branchId: user.branchId });
   res.status(201).json({ token, user: publicUser(user) });
 }
 
@@ -50,7 +50,7 @@ export async function login(req, res) {
     return res.status(401).json({ error: "Invalid credentials" });
   }
 
-  const token = signToken({ id: user.id, role: user.role });
+  const token = signToken({ id: user.id, role: user.role, branchId: user.branchId });
   res.json({ token, user: publicUser(user) });
 }
 

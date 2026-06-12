@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { branchWhere, assertSameBranch } from "../lib/branchScope.js";
 
 const METHODS = ["CASH", "CARD", "ONLINE"];
 
@@ -23,13 +24,13 @@ export async function createPayment(req, res) {
   // Role / method rules
   if (
     (method === "CASH" || method === "CARD") &&
-    !["CASHIER", "ADMIN", "MANAGER"].includes(role)
+    !["CASHIER", "ADMIN", "BRANCH_MANAGER"].includes(role)
   ) {
     return res
       .status(403)
       .json({ error: "Only cashiers can take cash/card payments" });
   }
-  if (method === "ONLINE" && !["CUSTOMER", "ADMIN", "MANAGER"].includes(role)) {
+  if (method === "ONLINE" && !["CUSTOMER", "ADMIN", "BRANCH_MANAGER"].includes(role)) {
     return res
       .status(403)
       .json({ error: "Online payment is for customers" });
@@ -41,6 +42,9 @@ export async function createPayment(req, res) {
   });
   if (!order) return res.status(404).json({ error: "Order not found" });
 
+  // Cashiers/branch staff may only take payment for their own branch's orders.
+  assertSameBranch(req, order.branchId);
+
   // Customers may only pay for their own orders online.
   if (role === "CUSTOMER" && order.customerId !== req.user.id) {
     return res.status(403).json({ error: "Not your order" });
@@ -51,7 +55,7 @@ export async function createPayment(req, res) {
       .json({ error: "Order already has a payment", payment: order.payment });
   }
 
-  const isCashier = ["CASHIER", "ADMIN", "MANAGER"].includes(role);
+  const isCashier = ["CASHIER", "ADMIN", "BRANCH_MANAGER"].includes(role);
 
   const payment = await prisma.$transaction(async (tx) => {
     const created = await tx.payment.create({
@@ -89,6 +93,7 @@ export async function createPayment(req, res) {
 // GET /api/payments — Admin, Manager, Cashier.
 export async function listPayments(req, res) {
   const payments = await prisma.payment.findMany({
+    where: { order: branchWhere(req) },
     include: paymentInclude,
     orderBy: { createdAt: "desc" },
   });
@@ -102,5 +107,6 @@ export async function getPayment(req, res) {
     include: paymentInclude,
   });
   if (!payment) return res.status(404).json({ error: "Payment not found" });
+  assertSameBranch(req, payment.order.branchId);
   res.json(payment);
 }
